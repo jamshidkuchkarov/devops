@@ -16,6 +16,24 @@ Frontend Laravel'ga xos hech narsani bilmaydi. Backend'ni keyin boshqa tilga (ma
 - API javoblari oddiy JSON bo'lsin, Blade yoki sessiyaga bog'liq sahifa qo'shilmasin.
 - Bazada PHP'ga xos format (`serialize`, class nomlari) saqlanmasin.
 
+## Auth
+
+Token asosida (Laravel Sanctum). Token bazada SHA-256 xesh ko'rinishida saqlanadi, 30 kun amal qiladi (`SANCTUM_TOKEN_EXPIRATION`, daqiqada). Frontend uni `localStorage` da saqlab, har so'rovda `Authorization: Bearer <token>` yuboradi.
+
+| Endpoint | Vazifasi |
+|---|---|
+| `POST /api/v1/auth/register` | hisob yaratadi, `{ data: user, token }` qaytaradi |
+| `POST /api/v1/auth/login` | email va parolni tokenga almashtiradi |
+| `GET /api/v1/auth/me` | token egasi (token kerak) |
+| `POST /api/v1/auth/logout` | shu tokenni bekor qiladi (token kerak) |
+| `GET /api/v1/dashboard` | panel bosh sahifasi uchun raqamlar (token kerak) |
+
+`register` va `login` bir IP'dan daqiqasiga 10 ta so'rov bilan cheklangan. Xatolar: `422` — `{ message, errors: { maydon: [..] } }`, `401` — token yo'q yoki yaroqsiz.
+
+Kirgandan keyin panel ochiladi: yon menyu va sahifalar ro'yxati `frontend/src/lib/navigation.ts` da, umumiy ramka `frontend/src/layouts/PanelLayout.tsx` da. Yangi sahifa qo'shish uchun shu ro'yxatga va `frontend/src/App.tsx` dagi route'larga yozing.
+
+Frontend'da interfeys shadcn/ui komponentlaridan qurilgan (`frontend/src/components/ui`); yangi komponent: `cd frontend && npx shadcn@latest add <nom>`.
+
 ## Tuzilishi
 
 | Servis | Image | Vazifasi |

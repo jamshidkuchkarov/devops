@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Auth\LoginController;
+use App\Http\Controllers\Api\V1\Auth\LogoutController;
+use App\Http\Controllers\Api\V1\Auth\MeController;
+use App\Http\Controllers\Api\V1\Auth\RegisterController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\StatusController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,3 +14,19 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::get('/status', StatusController::class)->name('api.v1.status');
+
+Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
+    Route::middleware('throttle:10,1')->group(function (): void {
+        Route::post('/register', RegisterController::class)->name('register');
+        Route::post('/login', LoginController::class)->name('login');
+    });
+
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/me', MeController::class)->name('me');
+        Route::post('/logout', LogoutController::class)->name('logout');
+    });
+});
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('/dashboard', DashboardController::class)->name('api.v1.dashboard');
+});

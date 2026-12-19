@@ -15,3 +15,6 @@ database/*.sqlite
 docker-compose*.yml
 bootstrap/cache/*.php
 .github
+.claude
+.mcp.json
+skills-lock.json

@@ -1,48 +1,72 @@
-import { useEffect, useState } from 'react';
-import { getStatus, type ApiStatus } from './api/client';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { Spinner } from '@/components/ui/spinner';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import PanelLayout from '@/layouts/PanelLayout';
+import DashboardPage from '@/pages/DashboardPage';
+import LoginPage from '@/pages/LoginPage';
+import ProfilePage from '@/pages/ProfilePage';
+import RegisterPage from '@/pages/RegisterPage';
 
-type State =
-    | { kind: 'loading' }
-    | { kind: 'ready'; data: ApiStatus }
-    | { kind: 'error'; message: string };
+function FullPageSpinner() {
+    return (
+        <div className="flex min-h-svh items-center justify-center bg-muted" role="status" aria-label="Yuklanmoqda">
+            <Spinner className="size-6" />
+        </div>
+    );
+}
+
+/** Pages that need a signed-in user; everyone else is sent to the sign-in page. */
+function RequireAuth() {
+    const { user, isLoading } = useAuth();
+    const location = useLocation();
+
+    if (isLoading) {
+        return <FullPageSpinner />;
+    }
+
+    if (user === null) {
+        return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    }
+
+    return <Outlet />;
+}
+
+/** Sign-in and sign-up pages; a signed-in user has no business there. */
+function GuestOnly() {
+    const { user, isLoading } = useAuth();
+
+    if (isLoading) {
+        return <FullPageSpinner />;
+    }
+
+    if (user !== null) {
+        return <Navigate to="/" replace />;
+    }
+
+    return <Outlet />;
+}
 
 export default function App() {
-    const [state, setState] = useState<State>({ kind: 'loading' });
-
-    useEffect(() => {
-        const controller = new AbortController();
-
-        getStatus(controller.signal)
-            .then((data) => setState({ kind: 'ready', data }))
-            .catch((error: unknown) => {
-                if (!controller.signal.aborted) {
-                    setState({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
-                }
-            });
-
-        return () => controller.abort();
-    }, []);
-
     return (
-        <main>
-            <h1>Devops</h1>
-            <p className="lead">React frontend · backend bilan faqat /api/v1 orqali gaplashadi</p>
-
-            <section aria-live="polite">
-                <h2>Backend holati</h2>
-                {state.kind === 'loading' && <p>Tekshirilmoqda…</p>}
-                {state.kind === 'error' && <p className="error">API javob bermadi: {state.message}</p>}
-                {state.kind === 'ready' && (
-                    <dl>
-                        <dt>Holat</dt>
-                        <dd className="ok">{state.data.status}</dd>
-                        <dt>Ilova</dt>
-                        <dd>{state.data.app}</dd>
-                        <dt>Server vaqti</dt>
-                        <dd>{new Date(state.data.time).toLocaleString()}</dd>
-                    </dl>
-                )}
-            </section>
-        </main>
+        <BrowserRouter>
+            <AuthProvider>
+                <TooltipProvider>
+                    <Routes>
+                    <Route element={<GuestOnly />}>
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/register" element={<RegisterPage />} />
+                    </Route>
+                    <Route element={<RequireAuth />}>
+                        <Route element={<PanelLayout />}>
+                            <Route path="/" element={<DashboardPage />} />
+                            <Route path="/profile" element={<ProfilePage />} />
+                        </Route>
+                    </Route>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                </TooltipProvider>
+            </AuthProvider>
+        </BrowserRouter>
     );
 }
