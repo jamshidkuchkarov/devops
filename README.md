@@ -1,16 +1,41 @@
 # devops
 
-Toza Laravel 13 loyihasi — Dokploy'ga **Docker Compose** orqali, nginx va php-fpm alohida konteynerlarda deploy qilish namunasi.
+Laravel 13 API (PHP 8.6) va React frontend — Dokploy'ga **Docker Compose** orqali, nginx va php-fpm alohida konteynerlarda deploy qilinadi.
+
+## Backend va frontend chegarasi
+
+| Qism | Joyi | Vazifasi |
+|---|---|---|
+| Backend | repo ildizi (Laravel) | faqat JSON API: `/api/v1/...` (`routes/api.php`) va `/up` health check |
+| Frontend | `frontend/` (React + TypeScript + Vite) | butun interfeys; backend bilan faqat `/api/v1` orqali gaplashadi (`frontend/src/api/client.ts`) |
+
+Ikkalasi bitta domenda ishlaydi, shuning uchun CORS kerak emas: nginx `/api` ni backend'ga, qolgan hamma yo'lni React'ga beradi.
+
+Frontend Laravel'ga xos hech narsani bilmaydi. Backend'ni keyin boshqa tilga (masalan Go) o'tkazish uchun `docker/nginx/default.conf` da kerakli yo'lni yangi servisga yo'naltirish kifoya — bo'lak-bo'lak, React'ga tegmasdan. Shu sababli:
+
+- API javoblari oddiy JSON bo'lsin, Blade yoki sessiyaga bog'liq sahifa qo'shilmasin.
+- Bazada PHP'ga xos format (`serialize`, class nomlari) saqlanmasin.
 
 ## Tuzilishi
 
 | Servis | Image | Vazifasi |
 |---|---|---|
-| `web` | `Dockerfile` → `web` target (nginx) | statik fayllarni beradi, PHP so'rovlarni `devops-php:9000` ga uzatadi |
-| `php` | `Dockerfile` → `php` target (php-fpm 8.4) | Laravel; ishga tushishda `migrate --force` va `optimize` |
+| `web` | `Dockerfile` → `web` target (nginx) | build qilingan React'ni beradi, `/api` va `/up` ni `devops-php:9000` ga uzatadi |
+| `php` | `Dockerfile` → `php` target (php-fpm 8.6) | Laravel API; ishga tushishda `migrate --force --isolated` va `optimize` |
+| `queue` | `php` bilan bir xil image | `queue:work` — navbatdagi job'larni bajaradi |
+| `scheduler` | `php` bilan bir xil image | `schedule:work` — rejalashtirilgan buyruqlar (cron o'rniga) |
 | `db` | `postgres:17-alpine` | ma'lumotlar `db_data` volume'da |
+| `redis` | `redis:8-alpine` | cache, session va queue; `redis_data` volume'da |
 
-Kod, `vendor/` va `public/build` image ichida build bo'ladi. Bind mount yo'q, host port yo'q — tashqariga faqat Dokploy (Traefik) orqali chiqadi.
+PHP kodi, `vendor/` va React build'i image ichida yig'iladi. Bind mount yo'q, host port yo'q — tashqariga faqat Dokploy (Traefik) orqali chiqadi.
+
+Uchta named volume redeploy'dan keyin ham saqlanadi:
+
+- `db_data` — Postgres ma'lumotlari.
+- `redis_data` — navbatdagi job'lar va sessiyalar.
+- `storage_app` — yuklangan fayllar (`storage/app`). `public` diskdagi fayllar `/storage/...` manzilida nginx orqali beriladi.
+
+Ishga tushish tartibi: `db` va `redis` sog'lom bo'lgach `php` migratsiyani bajaradi; `php` sog'lom bo'lgachgina `web`, `queue` va `scheduler` ko'tariladi.
 
 ## Dokploy'ga deploy
 
@@ -27,19 +52,34 @@ Kod, `vendor/` va `public/build` image ichida build bo'ladi. Bind mount yo'q, ho
 3. **Domains → Add Domain**: Service Name `web`, Container Port **`80`**, HTTPS yoqilgan.
 4. **Deploy**.
 
-Tekshirish: `https://sizning-domen.uz/up` → `200`.
+Tekshirish: `https://sizning-domen.uz/up` → `200`, `https://sizning-domen.uz/api/v1/status` → JSON.
 
-## 502 chiqsa
+## 502 yoki 404 chiqsa
 
+- Deploydan keyin bir necha soniya 404 — `web` hali healthcheck'dan o'tmagan, Traefik uni kutyapti. O'zi o'tib ketadi.
 - Domen porti `80` emas → Traefik `web` ga yeta olmaydi.
-- `php` konteyneri qayta-qayta yiqilyapti → Dokploy'da `php` servis logini ko'ring (odatda `APP_KEY` yoki DB paroli).
+- Deploy xato bilan tugadi yoki `php` qayta-qayta yiqilyapti → Dokploy'da `php` servis logini ko'ring (odatda `APP_KEY` yoki DB paroli).
 - `DB_PASSWORD` birinchi deploydan keyin o'zgartirilgan → Postgres eski parolni volume'da saqlaydi, `php` ulanolmaydi.
 
-## Lokal sinash
+## Lokal ishlab chiqish
 
-`.env.docker` fayliga `APP_KEY` va `DB_PASSWORD` yozing (fayl gitignore'da), keyin:
+Ikki terminalda:
 
 ```bash
+composer run dev                  # Laravel API: http://localhost:8000
+npm --prefix frontend run dev     # React: http://localhost:5173
+```
+
+Vite `/api` so'rovlarini `http://localhost:8000` ga uzatadi (boshqa manzil uchun `VITE_BACKEND_URL`). Birinchi marta: `composer run setup`.
+
+## Docker'da lokal sinash
+
+```bash
+cp .env.docker.example .env.docker   # APP_KEY va DB_PASSWORD ni to'ldiring (fayl gitignore'da)
 docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.local.yml up -d --build
 # http://localhost:8088
 ```
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) har push va pull request'da backend (Pint, testlar), frontend (type check, build) va Docker image build'ini tekshiradi.

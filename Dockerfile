@@ -1,8 +1,11 @@
-FROM php:8.4-fpm-alpine AS base
+FROM php:8.6-fpm-alpine AS base
 
-RUN apk add --no-cache libpq unzip \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev \
-    && docker-php-ext-install pdo_pgsql opcache \
+# opcache is compiled into PHP itself since 8.5, so it is not installed here.
+# pcntl lets queue workers finish the current job on SIGTERM; su-exec drops root in the entrypoint.
+# Redis is reached through predis (a Composer package): the phpredis extension does not build on 8.6 yet.
+RUN apk add --no-cache libpq su-exec \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev linux-headers \
+    && docker-php-ext-install pdo_pgsql pcntl \
     && apk del .build-deps
 
 WORKDIR /var/www/html
@@ -10,20 +13,23 @@ WORKDIR /var/www/html
 
 FROM base AS vendor
 
+RUN apk add --no-cache unzip
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
 COPY . .
-RUN composer dump-autoload --no-dev --optimize --no-scripts
+# the frontend sources are only needed by the "frontend" stage
+RUN rm -rf frontend \
+    && composer dump-autoload --no-dev --optimize --no-scripts
 
 
-FROM node:22-alpine AS assets
+# The React app is built on its own: it shares nothing with the PHP code
+FROM node:24-alpine AS frontend
 
 WORKDIR /build
-COPY package.json package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci
-COPY . .
-COPY --from=vendor /var/www/html/vendor ./vendor
+COPY frontend/ .
 RUN npm run build
 
 
@@ -34,15 +40,15 @@ COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 
 COPY --from=vendor /var/www/html /var/www/html
-COPY --from=assets /build/public/build /var/www/html/public/build
+# storage/app is a named volume at runtime; Docker seeds a new volume with this ownership
 RUN chown -R www-data:www-data storage bootstrap/cache
 
 ENTRYPOINT ["entrypoint"]
 CMD ["php-fpm"]
 
 
-# nginx never executes PHP, it only needs the static files from public/
-FROM nginx:1.27-alpine AS web
+# nginx serves the built React app and forwards /api to php-fpm; it holds no PHP code
+FROM nginx:1.30-alpine AS web
 
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=php /var/www/html/public /var/www/html/public
+COPY --from=frontend /build/dist /var/www/frontend
