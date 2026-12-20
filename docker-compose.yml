@@ -1,11 +1,11 @@
-# Shared by the three containers that run Laravel code: php (web requests),
+# Shared by the three containers that run Laravel code: php (web requests, on Octane),
 # queue (jobs) and scheduler (cron). They use the same image and environment.
 x-app: &app
   build:
     context: .
     target: php
   restart: unless-stopped
-  environment:
+  environment: &app-env
     APP_NAME: ${APP_NAME:-Devops}
     APP_ENV: production
     APP_DEBUG: "false"
@@ -25,6 +25,9 @@ x-app: &app
     CACHE_STORE: redis
     SESSION_DRIVER: redis
     QUEUE_CONNECTION: redis
+    OCTANE_SERVER: frankenphp
+    # "auto" starts two Octane workers per CPU core
+    OCTANE_WORKERS: ${OCTANE_WORKERS:-auto}
     FILESYSTEM_DISK: ${FILESYSTEM_DISK:-local}
   volumes:
     - storage_app:/var/www/html/storage/app
@@ -43,7 +46,7 @@ services:
       php:
         condition: service_healthy
     healthcheck:
-      # goes through nginx and php-fpm into Laravel, so "healthy" means the whole chain answers
+      # goes through nginx and Octane into Laravel, so "healthy" means the whole chain answers
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/up"]
       interval: 10s
       timeout: 5s
@@ -52,14 +55,20 @@ services:
 
   php:
     <<: *app
+    # the only container that migrates; queue and scheduler wait for it to be healthy
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "true"
+    stop_signal: SIGTERM
+    stop_grace_period: 30s
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      # php-fpm starts listening only after the entrypoint has finished the migrations
-      test: ["CMD-SHELL", "nc -z 127.0.0.1 9000"]
+      # Octane starts listening only after the entrypoint has finished the migrations
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -71,6 +80,9 @@ services:
 
   queue:
     <<: *app
+    # the image's own health check probes the web server, which this container does not run
+    healthcheck:
+      disable: true
     command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=60", "--sleep=1", "--max-time=3600"]
     init: true
     stop_signal: SIGTERM
@@ -82,6 +94,9 @@ services:
 
   scheduler:
     <<: *app
+    # the image's own health check probes the web server, which this container does not run
+    healthcheck:
+      disable: true
     command: ["php", "artisan", "schedule:work"]
     init: true
     stop_signal: SIGTERM

@@ -1,25 +1,26 @@
 #!/bin/sh
 set -e
 
-# storage/app is a named volume. Make sure the app user owns its top level even
-# if the volume was first created by another container (not recursive: it may
-# hold many uploaded files).
-mkdir -p storage/app/public storage/app/private
-chown www-data:www-data storage/app storage/app/public storage/app/private
+# Everything below the setup steps runs as www-data, never as root.
+as_app() {
+    setpriv --reuid=www-data --regid=www-data --init-groups "$@"
+}
 
-if [ "$1" = "php-fpm" ]; then
+# storage/app is a named volume. Make sure the app user owns it even if the
+# volume was created by another container or by an image whose www-data had a
+# different numeric id. The full (slow) pass runs only when the owner is wrong.
+mkdir -p storage/app/public storage/app/private
+if [ "$(stat -c %u storage/app)" != "$(id -u www-data)" ]; then
+    chown -R www-data:www-data storage/app
+fi
+
+if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     # --isolated takes a cache lock, so replicas starting together do not migrate twice
-    su-exec www-data php artisan migrate --force --isolated
+    as_app php artisan migrate --force --isolated
 fi
 
 # every container has its own filesystem, so each one builds its own caches
-su-exec www-data php artisan optimize
+as_app php artisan optimize
 
-if [ "$1" = "php-fpm" ]; then
-    # the php-fpm master needs root; its workers already run as www-data
-    exec "$@"
-fi
-
-# queue workers and the scheduler run as the same user as the web workers,
-# so files they write stay readable and writable for both
-exec su-exec www-data "$@"
+# setpriv replaces this shell, so the application receives stop signals directly
+exec setpriv --reuid=www-data --regid=www-data --init-groups "$@"

@@ -1,6 +1,6 @@
 # devops
 
-Laravel 13 API (PHP 8.6) va React frontend — Dokploy'ga **Docker Compose** orqali, nginx va php-fpm alohida konteynerlarda deploy qilinadi.
+Laravel 13 API (PHP 8.6, Octane + FrankenPHP) va React frontend — Dokploy'ga **Docker Compose** orqali, nginx va PHP alohida konteynerlarda deploy qilinadi.
 
 ## Backend va frontend chegarasi
 
@@ -38,8 +38,8 @@ Frontend'da interfeys shadcn/ui komponentlaridan qurilgan (`frontend/src/compone
 
 | Servis | Image | Vazifasi |
 |---|---|---|
-| `web` | `Dockerfile` → `web` target (nginx) | build qilingan React'ni beradi, `/api` va `/up` ni `devops-php:9000` ga uzatadi |
-| `php` | `Dockerfile` → `php` target (php-fpm 8.6) | Laravel API; ishga tushishda `migrate --force --isolated` va `optimize` |
+| `web` | `Dockerfile` → `web` target (nginx) | build qilingan React'ni beradi, `/api` va `/up` ni `devops-php:8000` ga proxy qiladi |
+| `php` | `Dockerfile` → `php` target (FrankenPHP, PHP 8.6) | Laravel API, **Octane** ustida; ishga tushishda `migrate --force --isolated` va `optimize` |
 | `queue` | `php` bilan bir xil image | `queue:work` — navbatdagi job'larni bajaradi |
 | `scheduler` | `php` bilan bir xil image | `schedule:work` — rejalashtirilgan buyruqlar (cron o'rniga) |
 | `db` | `postgres:17-alpine` | ma'lumotlar `db_data` volume'da |
@@ -54,6 +54,16 @@ Uchta named volume redeploy'dan keyin ham saqlanadi:
 - `storage_app` — yuklangan fayllar (`storage/app`). `public` diskdagi fayllar `/storage/...` manzilida nginx orqali beriladi.
 
 Ishga tushish tartibi: `db` va `redis` sog'lom bo'lgach `php` migratsiyani bajaradi; `php` sog'lom bo'lgachgina `web`, `queue` va `scheduler` ko'tariladi.
+
+## Octane
+
+API php-fpm'da emas, Laravel Octane (FrankenPHP) da ishlaydi: ilova bir marta yuklanib xotirada turadi, baza ulanishi ochiq qoladi. Lokal o'lchovda bitta so'rovning server vaqti php-fpm'ga nisbatan 4–6 baravar qisqardi.
+
+- Worker soni: `OCTANE_WORKERS` (standart `auto` — har CPU yadrosiga 2 ta). Har bir worker bitta Postgres ulanishini ushlab turadi.
+- Har worker 1000 ta so'rovdan keyin qayta ishga tushadi (`--max-requests`), bu sekin xotira sizishini cheklaydi.
+- Kod yozishda: ilova so'rovlar orasida o'chmaydi. Statik xususiyat yoki singleton ichida foydalanuvchiga tegishli ma'lumot saqlamang — u keyingi so'rovga o'tib ketadi.
+- Kod o'zgarishi faqat konteyner qayta yaratilganda kuchga kiradi (deploy shuni qiladi).
+- Konteyner ichida `artisan` buyruqlarini `www-data` nomidan bajaring: `docker compose exec -u www-data php php artisan ...`.
 
 ## Dokploy'ga deploy
 

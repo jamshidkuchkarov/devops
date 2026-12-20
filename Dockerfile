@@ -1,19 +1,20 @@
-FROM php:8.6-fpm-alpine AS base
+# FrankenPHP is the application server Laravel Octane runs on. The Debian
+# image is used on purpose: FrankenPHP is noticeably slower on Alpine (musl).
+FROM dunglas/frankenphp:1-php8.6-trixie AS base
 
 # opcache is compiled into PHP itself since 8.5, so it is not installed here.
-# pcntl lets queue workers finish the current job on SIGTERM; su-exec drops root in the entrypoint.
+# pcntl lets Octane and the queue workers shut down cleanly on SIGTERM.
 # Redis is reached through predis (a Composer package): the phpredis extension does not build on 8.6 yet.
-RUN apk add --no-cache libpq su-exec \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev linux-headers \
-    && docker-php-ext-install pdo_pgsql pcntl \
-    && apk del .build-deps
+RUN install-php-extensions pdo_pgsql pcntl
 
 WORKDIR /var/www/html
 
 
 FROM base AS vendor
 
-RUN apk add --no-cache unzip
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
@@ -40,14 +41,19 @@ COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 
 COPY --from=vendor /var/www/html /var/www/html
-# storage/app is a named volume at runtime; Docker seeds a new volume with this ownership
-RUN chown -R www-data:www-data storage bootstrap/cache
+# storage/app is a named volume at runtime; Docker seeds a new volume with this ownership.
+# /config and /data are where the bundled Caddy server keeps its own state.
+RUN chown -R www-data:www-data storage bootstrap/cache /config /data
 
+EXPOSE 8000
 ENTRYPOINT ["entrypoint"]
-CMD ["php-fpm"]
+# Octane keeps the application booted in memory between requests. Each worker is
+# restarted after --max-requests requests, which bounds any slow memory leak.
+# OCTANE_WORKERS=auto starts two workers per CPU core.
+CMD ["sh", "-c", "exec php artisan octane:start --server=frankenphp --host=0.0.0.0 --port=8000 --workers=${OCTANE_WORKERS:-auto} --max-requests=1000"]
 
 
-# nginx serves the built React app and forwards /api to php-fpm; it holds no PHP code
+# nginx serves the built React app and forwards /api to Octane; it holds no PHP code
 FROM nginx:1.30-alpine AS web
 
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf

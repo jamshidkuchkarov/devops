@@ -18,3 +18,5 @@ bootstrap/cache/*.php
 .claude
 .mcp.json
 skills-lock.json
+frankenphp
+frankenphp-worker.php
