@@ -41,9 +41,12 @@ COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 
 COPY --from=vendor /var/www/html /var/www/html
+# Octane's entry script. It is generated per machine and not kept in git, and at
+# runtime the app user cannot write to public/, so it has to be put here at build time.
 # storage/app is a named volume at runtime; Docker seeds a new volume with this ownership.
 # /config and /data are where the bundled Caddy server keeps its own state.
-RUN chown -R www-data:www-data storage bootstrap/cache /config /data
+RUN cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php \
+    && chown -R www-data:www-data storage bootstrap/cache /config /data
 
 EXPOSE 8000
 ENTRYPOINT ["entrypoint"]
