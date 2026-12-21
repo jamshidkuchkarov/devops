@@ -49,4 +49,20 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.active_sessions', 1);
     }
+
+    public function test_dashboard_reuses_user_counts_for_a_minute(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('web')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/v1/dashboard')->assertJsonPath('data.users_total', 1);
+
+        User::factory()->create();
+
+        $this->withToken($token)->getJson('/api/v1/dashboard')->assertJsonPath('data.users_total', 1);
+
+        $this->travel(61)->seconds();
+
+        $this->withToken($token)->getJson('/api/v1/dashboard')->assertJsonPath('data.users_total', 2);
+    }
 }

@@ -30,7 +30,37 @@ Token asosida (Laravel Sanctum). Token bazada SHA-256 xesh ko'rinishida saqlanad
 
 `register` va `login` bir IP'dan daqiqasiga 10 ta so'rov bilan cheklangan. Xatolar: `422` — `{ message, errors: { maydon: [..] } }`, `401` — token yo'q yoki yaroqsiz.
 
-Kirgandan keyin panel ochiladi: yon menyu va sahifalar ro'yxati `frontend/src/lib/navigation.ts` da, umumiy ramka `frontend/src/layouts/PanelLayout.tsx` da. Yangi sahifa qo'shish uchun shu ro'yxatga va `frontend/src/App.tsx` dagi route'larga yozing.
+## Foydalanuvchilarni boshqarish
+
+Faqat administrator (`users.is_admin`) uchun; qolganlarga `403`. Ro'yxatdan o'tgan hisob oddiy foydalanuvchi bo'ladi, administrator huquqini API orqali faqat boshqa administrator beradi. Birinchi administrator buyruq bilan tayinlanadi (Dokploy'da `php` konteyneri terminalida):
+
+```bash
+php artisan app:make-admin ism@example.com          # huquq beradi
+php artisan app:make-admin ism@example.com --revoke # qaytarib oladi
+```
+
+| Endpoint | Vazifasi |
+|---|---|
+| `GET /api/v1/users` | ro'yxat, yangilari birinchi; `search` (kamida 3 belgi, ism yoki email), `per_page` (1–100), `cursor` |
+| `POST /api/v1/users` | hisob yaratadi: `name`, `email`, `password`, `password_confirmation`, `is_admin` |
+| `GET /api/v1/users/{id}` | bitta hisob |
+| `PATCH /api/v1/users/{id}` | yuborilgan maydonlarni o'zgartiradi; yangi parol hisobni boshqa qurilmalardan chiqaradi |
+| `DELETE /api/v1/users/{id}` | hisobni sessiyalari bilan o'chiradi |
+
+- Sahifalash kursor bilan: keyingi sahifa uchun javobdagi `meta.next_cursor` ni `cursor` ga yuboring. Qatorlar sanalmaydi va `OFFSET` ishlatilmaydi, shuning uchun katta jadvalda ham tez.
+- Qidiruv PostgreSQL'ning `pg_trgm` indekslari bilan ishlaydi; 3 belgidan qisqa so'z ularni ishlata olmagani uchun rad etiladi.
+- Administrator o'z hisobini o'chira olmaydi va o'z huquqini olib tashlay olmaydi.
+- Panel bosh sahifasidagi foydalanuvchilar soni 60 soniyaga keshlanadi.
+
+Yuklama sinovi uchun bazani to'ldirish (500 000 foydalanuvchi, 200 000 token; production bazasida ishlatmang):
+
+```bash
+php artisan db:seed --class=LoadTestSeeder --force
+```
+
+## Panel
+
+Kirgandan keyin panel ochiladi: yon menyu va sahifalar ro'yxati `frontend/src/lib/navigation.ts` da, umumiy ramka `frontend/src/layouts/PanelLayout.tsx` da. Yangi sahifa qo'shish uchun shu ro'yxatga va `frontend/src/App.tsx` dagi route'larga yozing; `adminOnly` belgisi sahifani faqat administratorga ko'rsatadi.
 
 Frontend'da interfeys shadcn/ui komponentlaridan qurilgan (`frontend/src/components/ui`); yangi komponent: `cd frontend && npx shadcn@latest add <nom>`.
 

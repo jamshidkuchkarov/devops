@@ -1,5 +1,6 @@
 import { BoxIcon } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
+import { useAuth } from '@/auth/AuthContext';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
@@ -15,11 +16,12 @@ import {
     SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { NAVIGATION } from '@/lib/navigation';
+import { getNavigationFor } from '@/lib/navigation';
 
 export function AppSidebar() {
     const { pathname } = useLocation();
     const { setOpenMobile } = useSidebar();
+    const { user } = useAuth();
 
     return (
         <Sidebar collapsible="icon">
@@ -46,7 +48,7 @@ export function AppSidebar() {
                     <SidebarGroupLabel>Menyu</SidebarGroupLabel>
                     <SidebarGroupContent>
                         <SidebarMenu>
-                            {NAVIGATION.map((item) => (
+                            {getNavigationFor(user).map((item) => (
                                 <SidebarMenuItem key={item.path}>
                                     <SidebarMenuButton asChild isActive={pathname === item.path} tooltip={item.title}>
                                         <Link to={item.path} onClick={() => setOpenMobile(false)}>

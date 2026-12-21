@@ -14,7 +14,7 @@ class UserResource extends JsonResource
     /**
      * Transform the resource into an array.
      *
-     * @return array{id: int, name: string, email: string, created_at: string|null}
+     * @return array{id: int, name: string, email: string, is_admin: bool, created_at: string|null}
      */
     public function toArray(Request $request): array
     {
@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'is_admin' => $this->is_admin,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -7,6 +7,7 @@ import DashboardPage from '@/pages/DashboardPage';
 import LoginPage from '@/pages/LoginPage';
 import ProfilePage from '@/pages/ProfilePage';
 import RegisterPage from '@/pages/RegisterPage';
+import UsersPage from '@/pages/UsersPage';
 
 function FullPageSpinner() {
     return (
@@ -27,6 +28,17 @@ function RequireAuth() {
 
     if (user === null) {
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    }
+
+    return <Outlet />;
+}
+
+/** Pages for administrators; the backend refuses everyone else anyway. */
+function RequireAdmin() {
+    const { user } = useAuth();
+
+    if (user?.is_admin !== true) {
+        return <Navigate to="/" replace />;
     }
 
     return <Outlet />;
@@ -61,6 +73,9 @@ export default function App() {
                         <Route element={<PanelLayout />}>
                             <Route path="/" element={<DashboardPage />} />
                             <Route path="/profile" element={<ProfilePage />} />
+                            <Route element={<RequireAdmin />}>
+                                <Route path="/users" element={<UsersPage />} />
+                            </Route>
                         </Route>
                     </Route>
                     <Route path="*" element={<Navigate to="/" replace />} />

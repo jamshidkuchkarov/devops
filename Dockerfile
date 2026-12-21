@@ -5,7 +5,7 @@ FROM dunglas/frankenphp:1-php8.6-trixie AS base
 # opcache is compiled into PHP itself since 8.5, so it is not installed here.
 # pcntl lets Octane and the queue workers shut down cleanly on SIGTERM.
 # Redis is reached through predis (a Composer package): the phpredis extension does not build on 8.6 yet.
-RUN install-php-extensions pdo_pgsql pcntl
+RUN install-php-extensions pdo_pgsql pcntl mbstring
 
 WORKDIR /var/www/html
 

@@ -9,6 +9,7 @@ const KNOWN_MESSAGES: Record<string, string> = {
     'The password field confirmation does not match.': 'Parollar bir xil emas.',
     'The password field must be at least 8 characters.': "Parol kamida 8 ta belgidan iborat bo'lsin.",
     'The email field must be a valid email address.': "Email manzil noto'g'ri.",
+    'You cannot remove your own administrator rights.': "O'zingizning administrator huquqingizni olib tashlay olmaysiz.",
 };
 
 export function toFormErrors<Field extends string>(error: unknown, fields: readonly Field[]): FormErrors<Field> {

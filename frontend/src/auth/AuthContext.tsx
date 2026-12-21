@@ -11,6 +11,8 @@ interface AuthContextValue {
     login: (input: LoginInput) => Promise<void>;
     register: (input: RegisterInput) => Promise<void>;
     logout: () => Promise<void>;
+    /** Replaces the signed-in user after their own account was edited. */
+    updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -70,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const value = useMemo(
-        () => ({ user, isLoading, login, register, logout }),
+        () => ({ user, isLoading, login, register, logout, updateUser: setUser }),
         [user, isLoading, login, register, logout],
     );
 
