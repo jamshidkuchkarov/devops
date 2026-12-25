@@ -99,6 +99,25 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        /*
+         * Turon v2's database, read through a read-only user. Left empty, the
+         * academic endpoints answer 503 instead of touching it.
+         */
+        'turon' => [
+            'driver' => env('TURON_DB_DRIVER', 'pgsql'),
+            'host' => env('TURON_DB_HOST', '127.0.0.1'),
+            'port' => env('TURON_DB_PORT', '5432'),
+            'database' => env('TURON_DB_DATABASE', ''),
+            'username' => env('TURON_DB_USERNAME', ''),
+            'password' => env('TURON_DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('TURON_DB_SSLMODE', 'prefer'),
+            'foreign_key_constraints' => false,
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

@@ -16,7 +16,7 @@ import {
     SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { getNavigationFor } from '@/lib/navigation';
+import { getNavigationFor, isNavigationItemActive } from '@/lib/navigation';
 
 export function AppSidebar() {
     const { pathname } = useLocation();
@@ -50,7 +50,7 @@ export function AppSidebar() {
                         <SidebarMenu>
                             {getNavigationFor(user).map((item) => (
                                 <SidebarMenuItem key={item.path}>
-                                    <SidebarMenuButton asChild isActive={pathname === item.path} tooltip={item.title}>
+                                    <SidebarMenuButton asChild isActive={isNavigationItemActive(item, pathname)} tooltip={item.title}>
                                         <Link to={item.path} onClick={() => setOpenMobile(false)}>
                                             <item.icon />
                                             <span>{item.title}</span>

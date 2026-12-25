@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { Spinner } from '@/components/ui/spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import PanelLayout from '@/layouts/PanelLayout';
+import AcademicPage from '@/pages/AcademicPage';
+import ClassPage from '@/pages/ClassPage';
 import DashboardPage from '@/pages/DashboardPage';
 import LoginPage from '@/pages/LoginPage';
 import ProfilePage from '@/pages/ProfilePage';
@@ -74,6 +76,8 @@ export default function App() {
                             <Route path="/" element={<DashboardPage />} />
                             <Route path="/profile" element={<ProfilePage />} />
                             <Route element={<RequireAdmin />}>
+                                <Route path="/academic" element={<AcademicPage />} />
+                                <Route path="/academic/classes/:classId" element={<ClassPage />} />
                                 <Route path="/users" element={<UsersPage />} />
                             </Route>
                         </Route>

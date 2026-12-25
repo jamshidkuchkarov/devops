@@ -58,6 +58,31 @@ Yuklama sinovi uchun bazani to'ldirish (500 000 foydalanuvchi, 200 000 token; pr
 php artisan db:seed --class=LoadTestSeeder --force
 ```
 
+## Ta'lim (Turon v2 ma'lumotlari)
+
+Panelning "Ta'lim" bo'limi Turon v2 bazasidan sinflar, o'quvchilar, haftalik dars jadvali va kunlik davomatni ko'rsatadi. Faqat o'qiydi, Turon v2 ga hech narsa yozmaydi; faqat administrator ko'radi.
+
+| Endpoint | Vazifasi |
+|---|---|
+| `GET /api/v1/academic/branches` | filiallar va joriy o'quvchilar soni |
+| `GET /api/v1/academic/classes?branch_id=` | filialning faol sinflari |
+| `GET /api/v1/academic/classes/{id}` | sinf haqida |
+| `GET /api/v1/academic/classes/{id}/students` | sinfdagi o'quvchilar (pasport, manzil, telefon berilmaydi) |
+| `GET /api/v1/academic/classes/{id}/schedule?week=YYYY-MM-DD` | o'sha haftaning darslari |
+| `GET /api/v1/academic/classes/{id}/attendance?date=YYYY-MM-DD` | kunlik davomat va jami |
+
+Ulanish `TURON_DB_*` o'zgaruvchilari bilan (`HOST`, `PORT`, `DATABASE`, `USERNAME`, `PASSWORD`). Ular bo'sh bo'lsa (masalan staging'da) endpoint'lar `503` qaytaradi. Faqat `SELECT` huquqi bor alohida foydalanuvchi bilan ulaning:
+
+```sql
+create role turon_reader login password '...';
+grant connect on database turon to turon_reader;
+grant usage on schema public to turon_reader;
+grant select on all tables in schema public to turon_reader;
+alter role turon_reader set default_transaction_read_only = on;
+```
+
+Bu bazada bolalarning haqiqiy ma'lumotlari bor: uni internetda ochiq muhitga ulashdan oldin kim ko'ra olishini o'ylab ko'ring.
+
 ## Panel
 
 Kirgandan keyin panel ochiladi: yon menyu va sahifalar ro'yxati `frontend/src/lib/navigation.ts` da, umumiy ramka `frontend/src/layouts/PanelLayout.tsx` da. Yangi sahifa qo'shish uchun shu ro'yxatga va `frontend/src/App.tsx` dagi route'larga yozing; `adminOnly` belgisi sahifani faqat administratorga ko'rsatadi.

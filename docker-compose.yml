@@ -28,6 +28,12 @@ x-app: &app
     OCTANE_SERVER: frankenphp
     # "auto" starts two Octane workers per CPU core
     OCTANE_WORKERS: ${OCTANE_WORKERS:-auto}
+    # Turon v2's database, read-only; left empty the academic endpoints answer 503
+    TURON_DB_HOST: ${TURON_DB_HOST:-}
+    TURON_DB_PORT: ${TURON_DB_PORT:-5432}
+    TURON_DB_DATABASE: ${TURON_DB_DATABASE:-}
+    TURON_DB_USERNAME: ${TURON_DB_USERNAME:-}
+    TURON_DB_PASSWORD: ${TURON_DB_PASSWORD:-}
     FILESYSTEM_DISK: ${FILESYSTEM_DISK:-local}
   volumes:
     - storage_app:/var/www/html/storage/app
